@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16233a">
+<title>Expenses</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* =========================================================
+     DESIGN TOKENS
+     Chrome stays quiet (ink, stone, white) so the category
+     colours are the only bright things on screen.
+     ========================================================= */
+  :root {
+    --ink: #16233a;        /* deep navy: header, text, main button */
+    --ink-soft: #4a5568;   /* secondary text */
+    --stone: #eceee9;      /* page background, like Sarandë limestone */
+    --paper: #ffffff;      /* panels */
+    --line: #dde1da;       /* thin borders */
+    --sea: #12808a;        /* the one accent: focus, active tab */
+    --danger: #b42318;
+    --display: "Bricolage Grotesque", system-ui, sans-serif;
+    --body: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; background: var(--stone); color: var(--ink);
+    font-family: var(--body); font-size: 16px; line-height: 1.45;
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--sea); outline-offset: 2px; }
+  .hidden { display: none !important; }
+  .muted { color: var(--ink-soft); font-size: 14px; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ---------- Header: this month's total and the colour strip ---------- */
+  header {
+    background: var(--ink); color: #fff;
+    padding: calc(18px + env(safe-area-inset-top)) 20px 20px;
+  }
+  .head-inner { max-width: 560px; margin: 0 auto; }
+  .head-month { font-size: 14px; opacity: .7; }
+  .head-total {
+    font-family: var(--display); font-weight: 800; font-size: 44px;
+    letter-spacing: -0.02em; line-height: 1.05; margin-top: 2px;
+  }
+  .head-total small { font-size: 18px; font-weight: 500; opacity: .7; margin-left: 6px; }
+  /* The strip: one coloured segment per category, sized by spending. */
+  .strip {
+    display: flex; height: 10px; border-radius: 5px; overflow: hidden;
+    background: rgba(255,255,255,.12); margin-top: 14px;
+  }
+  .strip span { height: 100%; transition: flex-grow .4s ease; }
+
+  main { max-width: 560px; margin: 0 auto; padding: 16px; }
+  .panel { background: var(--paper); border-radius: 18px; padding: 18px; margin-bottom: 14px; }
+  .panel h2 { font-family: var(--display); font-weight: 700; font-size: 19px; margin: 0 0 10px; }
+
+  /* ---------- Add screen ---------- */
+  .amount-wrap { display: flex; align-items: baseline; gap: 8px; border-bottom: 2px solid var(--line); }
+  .amount-wrap:focus-within { border-color: var(--sea); }
+  #amount {
+    flex: 1; min-width: 0; border: 0; outline: 0; background: none;
+    font-family: var(--display); font-weight: 700; font-size: 48px; letter-spacing: -0.02em;
+    padding: 4px 0;
+  }
+  #amount::placeholder { color: #c3c8c0; }
+  .amount-cur { font-family: var(--display); font-size: 20px; color: var(--ink-soft); }
+
+  .field-label { display: block; font-size: 14px; font-weight: 600; color: var(--ink-soft); margin: 18px 0 8px; }
+
+  /* Category tiles: tinted with the category's colour. */
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tile {
+    border: 2px solid transparent; border-radius: 14px; padding: 10px 8px 9px;
+    background: color-mix(in srgb, var(--c) 12%, white);
+    text-align: left; cursor: pointer; font-size: 13px; font-weight: 600; line-height: 1.2;
+    min-height: 58px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  }
+  .tile i { display: block; width: 14px; height: 14px; border-radius: 50%; background: var(--c); }
+  .tile.on { background: var(--c); color: #fff; border-color: var(--c); }
+  .tile.on i { background: #fff; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    border: 1.5px solid var(--line); background: var(--paper); border-radius: 999px;
+    padding: 7px 13px; font-size: 14px; cursor: pointer;
+  }
+  .chip.on { background: var(--c); border-color: var(--c); color: #fff; }
+
+  .two { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 18px; }
+  .two .field-label { margin-top: 0; }
+  .input {
+    width: 100%; padding: 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--paper);
+  }
+  .input:focus { border-color: var(--sea); outline: none; }
+
+  .btn { border: 0; border-radius: 14px; padding: 14px 18px; cursor: pointer; font-weight: 700; }
+  .btn-main { background: var(--ink); color: #fff; width: 100%; margin-top: 18px; font-size: 17px; }
+  .btn-main:active { transform: scale(.99); }
+  .btn-soft { background: var(--stone); color: var(--ink); }
+
+  /* ---------- Lists of expenses ---------- */
+  .list { list-style: none; margin: 0; padding: 0; }
+  .list li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+  .list li:first-child { border-top: 0; }
+  .badge {
+    width: 36px; height: 36px; border-radius: 11px; flex: none;
+    background: color-mix(in srgb, var(--c) 16%, white); display: grid; place-items: center;
+  }
+  .badge i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+  .grow { flex: 1; min-width: 0; }
+  .li-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .li-sub { font-size: 13px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .li-amt { font-weight: 700; white-space: nowrap; }
+  .del { border: 0; background: none; color: #9aa3ad; cursor: pointer; font-size: 18px; padding: 4px 6px; }
+  .del:hover { color: var(--danger); }
+  .empty { color: var(--ink-soft); padding: 8px 0; }
+
+  /* ---------- Month screen ---------- */
+  .month-nav { display: flex; align-items: center; justify-content: space-between; }
+  .month-nav h2 { margin: 0; }
+  .round { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--stone); cursor: pointer; font-size: 20px; }
+  .donut-wrap { display: grid; place-items: center; margin: 18px 0 6px; }
+  .donut { width: 210px; height: 210px; border-radius: 50%; position: relative; display: grid; place-items: center; }
+  .donut::after { content: ""; position: absolute; inset: 26px; background: var(--paper); border-radius: 50%; }
+  .donut-center { position: relative; z-index: 1; text-align: center; }
+  .donut-center b { display: block; font-family: var(--display); font-size: 26px; letter-spacing: -0.01em; }
+
+  details.cat { border-top: 1px solid var(--line); }
+  details.cat:first-child { border-top: 0; }
+  details.cat summary { list-style: none; cursor: pointer; padding: 12px 0; }
+  details.cat summary::-webkit-details-marker { display: none; }
+  .cat-row { display: flex; align-items: center; gap: 10px; }
+  .cat-row .pct { color: var(--ink-soft); font-size: 13px; width: 40px; text-align: right; }
+  .meter { height: 6px; border-radius: 3px; background: var(--stone); margin: 8px 0 0 46px; overflow: hidden; }
+  .meter span { display: block; height: 100%; border-radius: 3px; }
+  .sub-list { list-style: none; margin: 0 0 10px 46px; padding: 0; }
+  .sub-list li { display: flex; justify-content: space-between; font-size: 14px; padding: 4px 0; color: var(--ink-soft); }
+
+  /* ---------- Categories editor ---------- */
+  .edit-cat summary { display: flex; align-items: center; gap: 10px; }
+  .edit-body { padding: 4px 0 14px 46px; }
+  .edit-sub { display: flex; align-items: center; gap: 6px; padding: 4px 0; }
+  .edit-sub span { flex: 1; }
+  .linkbtn { border: 0; background: none; color: var(--sea); font-weight: 600; cursor: pointer; padding: 6px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row .input { flex: 1; }
+  input[type=color] { width: 44px; height: 40px; padding: 2px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--paper); }
+
+  /* ---------- Bottom menu ---------- */
+  nav {
+    position: fixed; left: 0; right: 0; bottom: 0; background: var(--paper);
+    border-top: 1px solid var(--line); display: flex; justify-content: center;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav .tabs { display: flex; width: 100%; max-width: 560px; }
+  nav button {
+    flex: 1; border: 0; background: none; cursor: pointer; padding: 9px 4px 10px;
+    color: #8a939c; font-size: 12px; font-weight: 600; display: grid; justify-items: center; gap: 3px;
+  }
+  nav svg { width: 24px; height: 24px; }
+  nav button.active { color: var(--ink); }
+  nav button.active svg { color: var(--sea); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 10px); background: var(--ink); color: #fff;
+    padding: 10px 18px; border-radius: 999px; font-weight: 600;
+    opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media (max-width: 360px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="head-inner">
+    <div class="head-month" id="headMonth"></div>
+    <div class="head-total num" id="headTotal"></div>
+    <div class="strip" id="strip" aria-hidden="true"></div>
+  </div>
+</header>
+
+<main>
+  <!-- ===== Screen 1: add an expense ===== -->
+  <section id="screen-add">
+    <form class="panel" id="addForm" autocomplete="off">
+      <label for="amount" class="muted">How much?</label>
+      <div class="amount-wrap">
+        <input id="amount" class="num" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0">
+        <span class="amount-cur" id="amountCur"></span>
+      </div>
+
+      <div class="field-label">Category</div>
+      <div class="tiles" id="tiles"></div>
+
+      <div id="subBlock">
+        <div class="field-label">Subcategory</div>
+        <div class="chips" id="subChips"></div>
+      </div>
+
+      <div class="two">
+        <div>
+          <label class="field-label" for="date">Date</label>
+          <input id="date" class="input" type="date" required>
+        </div>
+        <div>
+          <label class="field-label" for="note">Note</label>
+          <input id="note" class="input" type="text" placeholder="Optional">
+        </div>
+      </div>
+
+      <button class="btn btn-main" type="submit">Save expense</button>
+    </form>
+
+    <div class="panel">
+      <h2>Latest</h2>
+      <ul class="list" id="latestList"></ul>
+    </div>
+  </section>
+
+  <!-- ===== Screen 2: month overview ===== -->
+  <section id="screen-month" class="hidden">
+    <div class="panel">
+      <div class="month-nav">
+        <button class="round" id="prevMonth" aria-label="Previous month">‹</button>
+        <h2 id="monthLabel"></h2>
+        <button class="round" id="nextMonth" aria-label="Next month">›</button>
+      </div>
+      <div class="donut-wrap">
+        <div class="donut" id="donut">
+          <div class="donut-center"><b class="num" id="monthTotal"></b><span class="muted" id="monthCount"></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>By category</h2>
+      <div id="byCategory"></div>
+    </div>
+    <div class="panel">
+      <h2>Every expense</h2>
+      <ul class="list" id="monthList"></ul>
+    </div>
+  </section>
+
+  <!-- ===== Screen 3: categories ===== -->
+  <section id="screen-cats" class="hidden">
+    <div class="panel">
+      <h2>Add a category</h2>
+      <div class="row">
+        <input id="newCat" class="input" placeholder="e.g. Kids">
+        <button class="btn btn-soft" id="addCat">Add</button>
+      </div>
+    </div>
+    <div class="panel" id="catEditor"></div>
+  </section>
+
+  <!-- ===== Screen 4: settings and backup ===== -->
+  <section id="screen-settings" class="hidden">
+    <div class="panel">
+      <h2>Currency</h2>
+      <select id="currency" class="input">
+        <option value="ALL">Lek (ALL)</option>
+        <option value="EUR">Euro (EUR)</option>
+        <option value="USD">Dollar (USD)</option>
+      </select>
+    </div>
+    <div class="panel">
+      <h2>Backup</h2>
+      <p class="muted">Your expenses are stored only in this browser on this device. Export a backup now and then and keep the file somewhere safe.</p>
+      <button class="btn btn-soft" id="exportBtn">Export backup</button>
+      <label class="field-label" for="importFile">Restore from a backup file</label>
+      <input type="file" id="importFile" accept=".json,application/json">
+    </div>
+    <div class="panel">
+      <h2>Start over</h2>
+      <p class="muted">Deletes all expenses on this device and restores the starting categories. Useful after testing.</p>
+      <button class="btn btn-soft" id="resetBtn" style="color:var(--danger)">Erase everything</button>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <div class="tabs">
+    <button data-screen="add" class="active">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Add</button>
+    <button data-screen="month">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>Month</button>
+    <button data-screen="cats">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>Categories</button>
+    <button data-screen="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</button>
+  </div>
+</nav>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* =========================================================
+   DATA
+   Everything the app knows is kept in one object, "state".
+   It is saved to localStorage (the browser's private storage
+   on this device) every time something changes.
+   ========================================================= */
+const STORAGE_KEY = "expenses-v1";
+
+// Bump this number when the starting categories change. A device with no
+// expenses yet then gets the new set automatically.
+const DEFAULTS_VERSION = 2;
+
+// Small helper that makes a unique id for each item.
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// Starting categories, each with its own colour. You can change them all in the app.
+function defaultCategories() {
+  const groups = [
+    ["Food & drinks", "#e07a1f", ["Groceries", "Restaurant", "Café & bar", "Fast food", "Bakery"]],
+    ["Home", "#3b7dd8", ["Rent", "Electricity", "Water", "Furniture", "Maintenance", "Cleaning products"]],
+    ["Transport", "#7b5cc4", ["Fuel", "Taxi", "Bus", "Parking", "Car repair", "Car insurance", "Tolls"]],
+    ["Shopping", "#d6457a", ["Clothes & shoes", "Electronics", "Personal care", "Gifts"]],
+    ["Subscriptions", "#1aa3a3", ["Phone", "Home internet", "AI", "Streaming", "Software", "Other subscriptions"]],
+    ["Health", "#d23c3c", ["Doctor", "Dentist", "Pharmacy"]],
+    ["Leisure & travel", "#2f9e44", ["Sport", "Events", "Travel", "Hobbies", "Books"]],
+    ["Rental business", "#b8860b", ["Cleaning", "Linen & towels", "Guest supplies", "New furniture & equipment",
+      "Maintenance & painting", "Repairs", "Internet", "Electricity & water", "Platform fees", "Marketing & photos"]],
+    ["Taxes", "#5c6670", ["Social security", "Health insurance contribution", "Income tax",
+      "Municipality taxes", "Property tax"]],
+    ["Financial", "#2c4a7a", ["Accountant (economist)", "Bank fees", "Transfer fees", "Insurance", "Loan payments"]],
+    ["Family & giving", "#c2410c", ["Family support", "Donations", "Celebrations"]],
+    ["Other", "#9aa0a6", []]
+  ];
+  return groups.map(([name, color, subs]) => ({
+    id: newId(), name, color, subs: subs.map(s => ({ id: newId(), name: s }))
+  }));
+}
+
+// Colours offered to new categories you create yourself, in turn.
+const PALETTE = ["#e07a1f", "#3b7dd8", "#7b5cc4", "#d6457a", "#1aa3a3", "#d23c3c",
+                 "#2f9e44", "#b8860b", "#5c6670", "#2c4a7a", "#c2410c", "#0f766e"];
+
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (saved && saved.categories) {
+      // No expenses yet and an older starting set: swap in the new one.
+      if (saved.expenses.length === 0 && saved.defaultsVersion !== DEFAULTS_VERSION) {
+        saved.categories = defaultCategories();
+        saved.defaultsVersion = DEFAULTS_VERSION;
+      }
+      // Older data without colours: give each category one.
+      saved.categories.forEach((c, i) => { if (!c.color) c.color = PALETTE[i % PALETTE.length]; });
+      return saved;
+    }
+  } catch (e) { /* storage empty or unreadable: start fresh */ }
+  return { currency: "ALL", defaultsVersion: DEFAULTS_VERSION, categories: defaultCategories(), expenses: [] };
+}
+let state = load();
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+/* =========================================================
+   SMALL HELPERS
+   ========================================================= */
+const $ = id => document.getElementById(id);
+
+// Stops text you type (like a note) from being read as HTML code.
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function amountText(n) {
+  const decimals = state.currency === "ALL" ? 0 : 2;
+  return n.toLocaleString("en-GB", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+const money = n => amountText(n) + " " + state.currency;
+
+// Today's date in your own time zone, as "2026-12-09".
+function today() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+const findCat = id => state.categories.find(c => c.id === id);
+const catColor = id => findCat(id)?.color || "#9aa0a6";
+const subName = e => findCat(e.catId)?.subs.find(s => s.id === e.subId)?.name || "";
+
+function niceDate(iso) {
+  if (iso === today()) return "Today";
+  const [y, m, d] = iso.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  const yest = new Date(); yest.setDate(yest.getDate() - 1);
+  if (date.toDateString() === yest.toDateString()) return "Yesterday";
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove("show"), 1800);
+}
+const monthExpenses = month => state.expenses.filter(e => e.date.startsWith(month));
+const newestFirst = (a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id);
+
+// Adds up spending per category for a list of expenses, biggest first.
+function totalsByCategory(list) {
+  const sums = {};
+  list.forEach(e => {
+    const key = findCat(e.catId) ? e.catId : "?";
+    sums[key] = sums[key] || { total: 0, subs: {} };
+    sums[key].total += e.amount;
+    const sub = subName(e) || "No subcategory";
+    sums[key].subs[sub] = (sums[key].subs[sub] || 0) + e.amount;
+  });
+  return Object.entries(sums).sort((a, b) => b[1].total - a[1].total);
+}
+
+/* =========================================================
+   SCREEN SWITCHING (the bottom menu)
+   ========================================================= */
+document.querySelectorAll("nav button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b === btn));
+    ["add", "month", "cats", "settings"].forEach(name =>
+      $("screen-" + name).classList.toggle("hidden", name !== btn.dataset.screen));
+    renderAll();
+    window.scrollTo(0, 0);
+  });
+});
+
+/* =========================================================
+   HEADER: this month's total and the colour strip
+   ========================================================= */
+function renderHeader() {
+  const month = today().slice(0, 7);
+  const list = monthExpenses(month);
+  const total = list.reduce((s, e) => s + e.amount, 0);
+  const [y, m] = month.split("-").map(Number);
+  $("headMonth").textContent = "Spent in " + new Date(y, m - 1, 1).toLocaleDateString("en-GB", { month: "long" });
+  $("headTotal").innerHTML = amountText(total) + `<small>${state.currency}</small>`;
+  $("strip").innerHTML = totalsByCategory(list)
+    .map(([id, v]) => `<span style="flex-grow:${v.total};background:${catColor(id)}"></span>`).join("");
+}
+
+/* =========================================================
+   SCREEN 1: ADD
+   ========================================================= */
+let pickedCat = null;   // id of the chosen category
+let pickedSub = "";     // id of the chosen subcategory ("" = none)
+
+function renderTiles() {
+  if (!findCat(pickedCat)) pickedCat = state.categories[0]?.id;
+  $("tiles").innerHTML = state.categories.map(c => `
+    <button type="button" class="tile ${c.id === pickedCat ? "on" : ""}" style="--c:${c.color}" data-pick="${c.id}">
+      <i></i>${esc(c.name)}
+    </button>`).join("");
+  renderSubChips();
+}
+function renderSubChips() {
+  const c = findCat(pickedCat);
+  const subs = c ? c.subs : [];
+  if (!subs.some(s => s.id === pickedSub)) pickedSub = "";
+  $("subBlock").classList.toggle("hidden", subs.length === 0);
+  $("subChips").innerHTML = subs.map(s => `
+    <button type="button" class="chip ${s.id === pickedSub ? "on" : ""}" style="--c:${c.color}" data-sub="${s.id}">${esc(s.name)}</button>`).join("");
+}
+$("tiles").addEventListener("click", ev => {
+  const btn = ev.target.closest("[data-pick]");
+  if (!btn) return;
+  if (btn.dataset.pick !== pickedCat) pickedSub = "";
+  pickedCat = btn.dataset.pick;
+  renderTiles();
+});
+$("subChips").addEventListener("click", ev => {
+  const btn = ev.target.closest("[data-sub]");
+  if (!btn) return;
+  // Tapping the chosen chip again un-chooses it.
+  pickedSub = pickedSub === btn.dataset.sub ? "" : btn.dataset.sub;
+  renderSubChips();
+});
+
+$("addForm").addEventListener("submit", ev => {
+  ev.preventDefault(); // stop the browser from reloading the page
+  const amount = parseFloat($("amount").value);
+  if (!(amount > 0)) { $("amount").focus(); return toast("Enter an amount first"); }
+  state.expenses.push({
+    id: newId(), amount, date: $("date").value || today(),
+    catId: pickedCat, subId: pickedSub, note: $("note").value.trim()
+  });
+  save();
+  $("amount").value = ""; $("note").value = "";
+  toast("Expense saved");
+  renderAll();
+});
+
+function expenseItem(e) {
+  const c = findCat(e.catId);
+  const title = c ? (subName(e) || c.name) : "Deleted category";
+  const detail = [niceDate(e.date), subName(e) ? c.name : "", e.note].filter(Boolean).map(esc).join(", ");
+  return `<li>
+    <span class="badge" style="--c:${catColor(e.catId)}"><i></i></span>
+    <div class="grow">
+      <div class="li-title">${esc(title)}</div>
+      <div class="li-sub">${detail}</div>
+    </div>
+    <span class="li-amt num">${money(e.amount)}</span>
+    <button class="del" data-del="${e.id}" aria-label="Delete expense">✕</button>
+  </li>`;
+}
+// One click handler for every ✕ button next to an expense.
+document.addEventListener("click", ev => {
+  const btn = ev.target.closest("[data-del]");
+  if (!btn) return;
+  if (!confirm("Delete this expense?")) return;
+  state.expenses = state.expenses.filter(e => e.id !== btn.dataset.del);
+  save(); renderAll(); toast("Expense deleted");
+});
+
+function renderLatest() {
+  const latest = [...state.expenses].sort(newestFirst).slice(0, 6);
+  $("latestList").innerHTML = latest.length ? latest.map(expenseItem).join("")
+    : `<li class="empty">Nothing yet. Your first expense will show up here.</li>`;
+}
+
+/* =========================================================
+   SCREEN 2: MONTH
+   ========================================================= */
+let viewMonth = today().slice(0, 7); // e.g. "2026-12"
+
+function shiftMonth(delta) {
+  const [y, m] = viewMonth.split("-").map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  viewMonth = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+  renderMonth();
+}
+$("prevMonth").addEventListener("click", () => shiftMonth(-1));
+$("nextMonth").addEventListener("click", () => shiftMonth(1));
+
+function renderMonth() {
+  const [y, m] = viewMonth.split("-").map(Number);
+  $("monthLabel").textContent = new Date(y, m - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const list = monthExpenses(viewMonth);
+  const total = list.reduce((sum, e) => sum + e.amount, 0);
+  const rows = totalsByCategory(list);
+  $("monthTotal").textContent = money(total);
+  $("monthCount").textContent = list.length === 1 ? "1 expense" : list.length + " expenses";
+
+  // The donut: a conic gradient with one coloured slice per category.
+  let start = 0;
+  const slices = rows.map(([id, v]) => {
+    const end = start + v.total / total * 100;
+    const s = `${catColor(id)} ${start}% ${end}%`;
+    start = end; return s;
+  });
+  $("donut").style.background = slices.length ? `conic-gradient(${slices.join(",")})` : "var(--stone)";
+
+  $("byCategory").innerHTML = rows.length ? rows.map(([id, v]) => {
+    const name = findCat(id)?.name || "Deleted category";
+    const pct = Math.round(v.total / total * 100);
+    const subs = Object.entries(v.subs).sort((a, b) => b[1] - a[1])
+      .map(([s, amt]) => `<li><span>${esc(s)}</span><span class="num">${money(amt)}</span></li>`).join("");
+    return `<details class="cat">
+      <summary>
+        <div class="cat-row">
+          <span class="badge" style="--c:${catColor(id)}"><i></i></span>
+          <span class="grow li-title">${esc(name)}</span>
+          <span class="li-amt num">${money(v.total)}</span>
+          <span class="pct num">${pct}%</span>
+        </div>
+        <div class="meter"><span style="width:${pct}%;background:${catColor(id)}"></span></div>
+      </summary>
+      <ul class="sub-list">${subs}</ul>
+    </details>`;
+  }).join("") : `<p class="empty">No spending this month.</p>`;
+
+  $("monthList").innerHTML = list.length ? list.sort(newestFirst).map(expenseItem).join("")
+    : `<li class="empty">No expenses in this month.</li>`;
+}
+
+/* =========================================================
+   SCREEN 3: CATEGORIES (add, rename, recolour, delete)
+   ========================================================= */
+$("addCat").addEventListener("click", () => {
+  const name = $("newCat").value.trim();
+  if (!name) return $("newCat").focus();
+  state.categories.push({ id: newId(), name, color: PALETTE[state.categories.length % PALETTE.length], subs: [] });
+  $("newCat").value = "";
+  save(); renderAll(); toast("Category added");
+});
+
+function renderCats() {
+  // Keep open whichever categories were open before redrawing.
+  const open = [...document.querySelectorAll("#catEditor details[open]")].map(d => d.dataset.id);
+  $("catEditor").innerHTML = state.categories.map(c => `
+    <details class="cat edit-cat" data-id="${c.id}" ${open.includes(c.id) ? "open" : ""}>
+      <summary>
+        <span class="badge" style="--c:${c.color}"><i></i></span>
+        <span class="grow li-title">${esc(c.name)}</span>
+        <span class="muted">${c.subs.length}</span>
+      </summary>
+      <div class="edit-body">
+        <div class="row" style="margin-bottom:8px">
+          <input type="color" value="${c.color}" data-color-cat="${c.id}" aria-label="Colour">
+          <button class="linkbtn" data-rename-cat="${c.id}">Rename</button>
+          <button class="linkbtn" data-delete-cat="${c.id}" style="color:var(--danger)">Delete</button>
+        </div>
+        ${c.subs.map(s => `<div class="edit-sub">
+          <span>${esc(s.name)}</span>
+          <button class="linkbtn" data-rename-sub="${c.id}|${s.id}">Rename</button>
+          <button class="del" data-delete-sub="${c.id}|${s.id}" aria-label="Delete subcategory">✕</button>
+        </div>`).join("")}
+        <div class="row" style="margin-top:8px">
+          <input class="input" placeholder="New subcategory" id="sub-${c.id}">
+          <button class="btn btn-soft" data-add-sub="${c.id}">Add</button>
+        </div>
+      </div>
+    </details>`).join("");
+}
+
+$("catEditor").addEventListener("click", ev => {
+  const d = ev.target.closest("button")?.dataset || {};
+  if (d.addSub) {
+    const name = $("sub-" + d.addSub).value.trim();
+    if (!name) return;
+    findCat(d.addSub).subs.push({ id: newId(), name });
+  } else if (d.renameCat) {
+    const c = findCat(d.renameCat);
+    const name = prompt("New name", c.name);
+    if (!name || !name.trim()) return;
+    c.name = name.trim();
+  } else if (d.deleteCat) {
+    const c = findCat(d.deleteCat);
+    const used = state.expenses.filter(e => e.catId === c.id).length;
+    if (used) return alert(`"${c.name}" is used by ${used} expense(s). Rename it instead, or delete those expenses first.`);
+    if (!confirm(`Delete "${c.name}"?`)) return;
+    state.categories = state.categories.filter(x => x.id !== c.id);
+  } else if (d.renameSub) {
+    const [cid, sid] = d.renameSub.split("|");
+    const s = findCat(cid).subs.find(x => x.id === sid);
+    const name = prompt("New name", s.name);
+    if (!name || !name.trim()) return;
+    s.name = name.trim();
+  } else if (d.deleteSub) {
+    const [cid, sid] = d.deleteSub.split("|");
+    const used = state.expenses.filter(e => e.subId === sid).length;
+    if (used) return alert(`This subcategory is used by ${used} expense(s). Rename it instead.`);
+    findCat(cid).subs = findCat(cid).subs.filter(x => x.id !== sid);
+  } else return;
+  save(); renderAll();
+});
+
+// The colour picker saves when you finish choosing a colour.
+$("catEditor").addEventListener("change", ev => {
+  const id = ev.target.dataset.colorCat;
+  if (!id) return;
+  findCat(id).color = ev.target.value;
+  save(); renderAll();
+});
+
+/* =========================================================
+   SCREEN 4: SETTINGS AND BACKUP
+   ========================================================= */
+$("currency").addEventListener("change", () => {
+  state.currency = $("currency").value; save(); renderAll();
+});
+
+$("exportBtn").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "expenses-backup-" + today() + ".json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+$("importFile").addEventListener("change", async ev => {
+  const file = ev.target.files[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data.categories || !data.expenses) throw new Error("not a backup");
+    if (!confirm(`Replace everything on this device with the backup (${data.expenses.length} expenses)?`)) return;
+    state = data; save(); renderAll(); toast("Backup restored");
+  } catch (e) {
+    alert("That file is not a backup from this app.");
+  }
+  ev.target.value = "";
+});
+
+$("resetBtn").addEventListener("click", () => {
+  if (!confirm("Erase all expenses and categories on this device? This cannot be undone.")) return;
+  state = { currency: state.currency, defaultsVersion: DEFAULTS_VERSION, categories: defaultCategories(), expenses: [] };
+  save(); renderAll(); toast("Everything erased");
+});
+
+/* =========================================================
+   DRAW EVERYTHING
+   ========================================================= */
+function renderAll() {
+  renderHeader();
+  renderTiles();
+  renderLatest();
+  renderMonth();
+  renderCats();
+  $("currency").value = state.currency;
+  $("amountCur").textContent = state.currency;
+}
+
+$("date").value = today();
+renderAll();
+
+// Ask the browser to keep the app's files on the phone, so it opens offline.
+// Also ask it not to clear this app's storage when the phone runs low on space.
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+</script>
+</body>
+</html>
